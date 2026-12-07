@@ -263,19 +263,23 @@ namespace controller
                     csvWriter = new StreamWriter(fullPath, append: false);
 
                     // ----- Write file header -----
-                    double effectiveFs = sampleRate / (double)DecValue;   // DECdata sampling rate
-                    double df = effectiveFs / FFTsize; // frequency bin spacing
-                    double fmax = effectiveFs / 2.0;
+                    // The saved samples are the raw stream at sampleRate. Decimation only
+                    // applies to the on-screen plot, so its rate is labelled as such.
+                    double displayFs = sampleRate / (double)DecValue;
 
                     csvWriter.WriteLine($"Date,{dateStr}");
                     csvWriter.WriteLine($"Start Time,{timeStr}");
                     csvWriter.WriteLine($"Signal Type,{CurrentSignalMode.ToString()}");
+                    csvWriter.WriteLine("CSV Format Version,2");
                     csvWriter.WriteLine($"Sample Rate (raw),{sampleRate}");
-                    csvWriter.WriteLine($"Decimation Factor,{DecValue}");
-                    csvWriter.WriteLine($"Effective Fs (after DEC),{effectiveFs}");
-                    csvWriter.WriteLine($"FFT size,{FFTsize}");
-                    csvWriter.WriteLine($"Frequency bin spacing (Hz),{df}");
-                    csvWriter.WriteLine($"FFT Max Frequency (Hz),{fmax}");
+                    if (EMGch != 5)   // sensor (ECG/EMG) recordings; accelerometer files use their own row layout
+                    {
+                        csvWriter.WriteLine($"Saved Sample Rate (Hz),{sampleRate}");
+                        csvWriter.WriteLine($"Decimation Factor (display only),{DecValue}");
+                        csvWriter.WriteLine($"Display Fs (after DEC),{displayFs}");
+                        csvWriter.WriteLine("Rows per packet,timestamp/packet/packet number (0-99 from firmware); timestamp/raw ADC values; timestamp/raw minus packet mean");
+                    }
+                    csvWriter.WriteLine("Event rows,timestamp/event/STIM_ON or STIM_OFF when the IPG confirms the command");
                     csvWriter.WriteLine("----------------------------------------------------");
                     csvWriter.Flush();
                 }
@@ -1041,6 +1045,19 @@ namespace controller
                 }
             }, token);
         }
+        // Writes a "timestamp,event,NAME" row to the open CSV, if saving.
+        private void LogCsvEvent(long timestampMs, string name)
+        {
+            lock (csvLock)
+            {
+                if (isSaving && csvWriter != null)
+                {
+                    csvWriter.WriteLine($"{timestampMs},event,{name}");
+                    csvWriter.Flush();
+                }
+            }
+        }
+
         private void ProcessIncomingPacket(byte[] bResponse, long packetTs)
         {
             switch (bResponse[0])
@@ -1051,6 +1068,7 @@ namespace controller
                     bStimOn.BeginInvoke((Action)(() => bStimOn.Enabled = true));
                     Debug.WriteLine("RX Stim On");
                     labelRX.BeginInvoke((Action)(() => labelRX.Text = "Stim On"));
+                    LogCsvEvent(packetTs, "STIM_ON");
                     break;
                 case STOP_MANUAL_THERAPY:
                     bStimOn.BeginInvoke((Action)(() => bStimOn.Text = "Stim On"));
@@ -1058,6 +1076,7 @@ namespace controller
                     bStimOn.BeginInvoke((Action)(() => bStimOn.Enabled = true));
                     Debug.WriteLine("RX Stim Off");
                     labelRX.BeginInvoke((Action)(() => labelRX.Text = "Stim Off"));
+                    LogCsvEvent(packetTs, "STIM_OFF");
                     break;
                 case GET_SENSOR:
                     if (bResponse[1] == 0xC9) // 201 bytes
@@ -1080,6 +1099,9 @@ namespace controller
                             {
                                 double mean = packetRaw.Average(v => (double)v);
                                 var sb = new StringBuilder(3000);
+                                // Packet number from the firmware (P-Serial, 0-99), so dropped
+                                // BLE packets can be found exactly instead of estimated.
+                                sb.Append(packetTs).Append(",packet,").Append(CurPacket).AppendLine();
                                 sb.Append(packetTs);
                                 foreach (var v in packetRaw) sb.Append(',').Append(v);
                                 sb.AppendLine();

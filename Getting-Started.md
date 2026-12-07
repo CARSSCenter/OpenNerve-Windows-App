@@ -35,6 +35,14 @@ There is also an I2C on the OpenNerve board that can be used to communicate with
 
 To record signals from one of the sensors, select the desired sensor using the radio buttons at the top of the Windows app. **Start Measuring** will display measurement data in the viewing window. To save this data, select the **Save Data** check button. Data will be saved in a .csv file to the desktop, with a filename defined by the user.
 
+Each saved file starts with a short header (date, signal type, sample rate) followed by a dashed line. For ECG and EMG recordings, each BLE packet of 100 samples is then written as three rows that share the PC's receive timestamp in milliseconds:
+
+1. `timestamp,packet,N`, where N is the firmware's packet number (0 to 99). A skipped number means a packet was dropped over BLE.
+2. The 100 raw ADC values, at the saved sample rate given in the header.
+3. The same 100 values minus their mean.
+
+When the IPG confirms that stimulation turned on or off, a `timestamp,event,STIM_ON` or `timestamp,event,STIM_OFF` row is added. Example analysis code is in [`Examples/EMG-Recording-Walkthrough`](Examples/EMG-Recording-Walkthrough).
+
 <img width="487" height="142" alt="Measuring" src="https://github.com/user-attachments/assets/03173506-995d-4867-ad3e-6d2cccd36aca" />
 
 Note: signal dropout may occur if there is poor BLE signal connection between the board and the computer. If the signal freezes, try stopping measurement, bringing the board closer to the computer, and restarting.
