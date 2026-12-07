@@ -133,9 +133,13 @@ change it; not repeated here.
 
 ## 7. Talking to the IPG — framing and opcodes
 
-This section describes what this client implements, not a normative
-protocol specification — there isn't a published one yet (see the note at
-the end of this section).
+This section describes what this client implements. The command
+reference for the IPG protocol is
+[`SRS Opcodes.xlsx`](https://github.com/CARSSCenter/opennerve-implantable-pulse-generator/blob/main/Docs/SRS%20Opcodes.xlsx)
+in the IPG repo, also available as Markdown in
+[`SRS-Opcodes.md`](https://github.com/CARSSCenter/opennerve-implantable-pulse-generator/blob/main/Docs/SRS-Opcodes.md).
+It lists every opcode with its request and response payloads, the status
+codes, and the hardware and stimulation parameter IDs.
 
 Every message is framed as `[opcode][length][payload...][CRC16 lo][CRC16 hi]`
 — see `ValidateCRC` (`Form1.cs:1854`), which checks
@@ -145,15 +149,14 @@ little-endian by `Sending()` (`Form1.cs:610`).
 
 Opcode constants are declared around `Form1.cs:54–68` (e.g.
 `START_MANUAL_THERAPY = 0xA5`, `AUTH = 0xF0`, `SET_SPARS = 0xAD`); the
-`ValidOpcode` whitelist (`Form1.cs:1895`) is the closest thing to an
-enumeration of what this client expects to send or receive. Start there
-rather than in this document if you need the full opcode list — it changes
-independently of this guide.
+`ValidOpcode` whitelist (`Form1.cs:2015`) shows which of them this client
+expects to send or receive. Use the SRS Opcodes reference above for payload
+layouts.
 
-**Open item:** the IPG firmware repo doesn't currently publish a normative
-protocol document; these constants (and their firmware-side counterparts)
-are the only written record. If you're extending the protocol, coordinate
-with the firmware team so both sides agree on new opcodes.
+**Keeping things in sync:** the spreadsheet lives in the firmware repo,
+and the constants in `Form1.cs` can change independently of it. If you're
+extending the protocol, coordinate with the firmware team so the firmware,
+this client, and the spreadsheet all agree on new opcodes.
 
 ## 8. Authentication
 
@@ -214,7 +217,7 @@ if you're not expecting all three:
 ## 12. Common modifications
 
 - **Add a new command opcode:** add the constant near `Form1.cs:54–68`,
-  add it to `ValidOpcode` (`Form1.cs:1895`), send it via `Sending()`, and
+  add it to `ValidOpcode` (`Form1.cs:2015`), send it via `Sending()`, and
   handle the response (if any) in `ProcessIncomingPacket`
   (`Form1.cs:928`) — coordinate the opcode value with firmware first (see
   §7).
