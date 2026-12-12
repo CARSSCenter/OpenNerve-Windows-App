@@ -1068,7 +1068,7 @@ namespace controller
                     bStimOn.BeginInvoke((Action)(() => bStimOn.Enabled = true));
                     Debug.WriteLine("RX Stim On");
                     labelRX.BeginInvoke((Action)(() => labelRX.Text = "Stim On"));
-                    LogCsvEvent(packetTs, "STIM_ON");
+                    if (bResponse[2] == 0) LogCsvEvent(packetTs, "STIM_ON"); // only if Status OK
                     break;
                 case STOP_MANUAL_THERAPY:
                     bStimOn.BeginInvoke((Action)(() => bStimOn.Text = "Stim On"));
@@ -1076,7 +1076,7 @@ namespace controller
                     bStimOn.BeginInvoke((Action)(() => bStimOn.Enabled = true));
                     Debug.WriteLine("RX Stim Off");
                     labelRX.BeginInvoke((Action)(() => labelRX.Text = "Stim Off"));
-                    LogCsvEvent(packetTs, "STIM_OFF");
+                    if (bResponse[2] == 0) LogCsvEvent(packetTs, "STIM_OFF"); // only if Status OK
                     break;
                 case GET_SENSOR:
                     if (bResponse[1] == 0xC9) // 201 bytes
